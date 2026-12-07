@@ -1,0 +1,18 @@
+
+{
+  "groupNumber": 5,
+  "instCode": "2c663d48",
+  "institutionName": "KFUPM-2c663d48",
+  "programIndex": 0,
+  "assignedProgram": "Computer Engineering",
+  "credentialHashSalt": "2c663d48",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "contractAddress": "0x421b184e714a088c9247b1f0429138c0Dd847491",
+  "institutionAddress": "0xB901E1B961661a12dBCef3338B189b8E8c8Cc094",
+  "verificationFeeWei": "100000000000000",
+  "verificationFeeETH": "0.0001",
+  "explorerURL": "https://sepolia.etherscan.io",
+  "compilerVersion": "0.8.34",
+  "optimizationEnabled": false
+}
