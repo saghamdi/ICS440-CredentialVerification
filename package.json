@@ -1,17 +1,20 @@
 {
   "name": "ics440-credentialverification",
   "version": "1.0.0",
-  "description": "",
+  "description": "ICS440 decentralized academic credential verification (Group 05)",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node frontend/server.js",
+    "test": "node tests/testSignatures.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "ethers": "^6.17.0"
+    "ethers": "^6.17.0",
+    "html5-qrcode": "^2.3.8",
+    "qrcode-generator": "^1.4.4"
   },
   "overrides": {
     "ws": "8.23.1"

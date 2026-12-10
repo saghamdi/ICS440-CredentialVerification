@@ -58,6 +58,11 @@ verified. No additional deployment is required.
     │   ├── credentialCrypto.js
     │   ├── generateConfig.js
     │   └── parameters.js
+    ├── frontend/
+    │   ├── index.html
+    │   ├── app.js
+    │   ├── style.css
+    │   └── server.js
     ├── deployment/
     │   ├── config.json
     │   └── CredentialRegistryABI.json
@@ -85,6 +90,13 @@ Requirements:
 Install dependencies:
 
     npm ci
+
+Start the website:
+
+    npm start
+
+Then open http://localhost:8080 in Chrome or Edge with
+MetaMask installed (see section 7).
 
 Run cryptographic tests:
 
@@ -119,11 +131,12 @@ historical blockchain record.
 Returns:
 
 - exists: whether the credential exists.
-- valid: whether the credential is active.
-- hashMatch: whether the presented hash matches
+- active: whether the credential has not been revoked.
+- hashMatches: whether the presented hash matches
   the registered hash.
+- valid: active AND hashMatches.
 
-  getCredentialDetails(string)
+    getCredentialDetails(string)
 
 Retrieves stored credential metadata, including its
 hash, holder, issuer, issuance date, and status.
@@ -204,16 +217,61 @@ in the deployed contract.
 The signature must be checked against the recomputed
 credential hash, not blindly against a supplied hash.
 
-## 7. Frontend Integration Guide
+## 7. Web Frontend
 
-The frontend should reuse:
+The website lives in frontend/ and reuses
+deployment/config.json, deployment/CredentialRegistryABI.json
+and crypto/credentialCrypto.js, so it produces exactly the
+same hashes and signatures as the test scripts.
 
-    deployment/config.json
-    deployment/CredentialRegistryABI.json
-    crypto/credentialCrypto.js
+### Running it
 
-Do not independently implement a different hashing or
-serialization scheme.
+    npm ci       (first time only: installs ethers.js and
+                  the QR code libraries into node_modules)
+    npm start    (starts a local web server on port 8080)
+
+Open http://localhost:8080. MetaMask and the camera only work
+on http://localhost or https pages, which is why the page is
+served instead of opened by double-clicking. All libraries
+load from node_modules, so only the blockchain connection
+needs internet.
+
+### Features
+
+- Verify tab (anyone, no wallet required): load a credential
+  file, scan its QR code (camera or image), or type the data.
+  The page recomputes keccak256(instCode + data), calls
+  verifyCredential and getCredentialDetails, recovers the
+  ECDSA signer from the recomputed hash, and shows each check
+  plus an overall result: VERIFIED, TAMPERED, REVOKED,
+  NOT FOUND or SIGNATURE INVALID.
+- Paid verification receipt (bonus): after a successful
+  verification, a connected wallet can pay the 0.0001 ETH fee
+  through requestVerificationReceipt and see the on-chain
+  receipt event.
+- Institution tab: issue (MetaMask signs the hash, then sends
+  the transaction) and revoke (two-click confirmation). Every
+  transaction is first simulated against the contract, so
+  unauthorized wallets, duplicate IDs and double revocations
+  are rejected with the contract's own message before any gas
+  is spent.
+- After issuance: download the credential file (.json) and a
+  QR code that encodes the credential data and signature
+  (bonus: QR verification).
+- Records tab: look up any credential ID with its full
+  history (issued, receipts, revoked) read from contract
+  events, or list every credential on the contract.
+- Activity log with Etherscan links for every transaction.
+- Header shows institutionName, instCode and the institution
+  wallet read live from the deployed contract and checks them
+  against deployment/config.json.
+
+Without MetaMask, reads use the public Sepolia node set in
+config.json (readOnlyRpcUrl).
+
+### Integration reference
+
+The snippets below show how the frontend uses the contract.
 
 The following examples assume a browser-based frontend
 with ethers.js installed and JSON configuration and ABI
@@ -295,7 +353,7 @@ signature, and deployment information.
         instCode
     );
 
-    const [exists, valid, hashMatch] =
+    const [exists, active, hashMatches, valid] =
         await readContract.verifyCredential(
             credential.credentialID,
             presentedHash
@@ -312,8 +370,8 @@ signature, and deployment information.
 
     const verified =
         exists &&
-        valid &&
-        hashMatch &&
+        active &&
+        hashMatches &&
         signatureValid;
 
 The frontend should display each verification result
@@ -472,20 +530,19 @@ use the trusted deployment configuration.
 Only fictional academic data and testnet funds should
 be used for demonstrations.
 
-## 11. Remaining Frontend Work
+## 11. Frontend Testing
 
-- MetaMask wallet connection
-- Institution dashboard
-- Credential issuance form
-- Credential revocation interface
-- Public credential verification interface
-- Credential metadata and status display
-- Credential package import and export
-- Digital signature verification results
-- Paid verification receipt interface
-- QR code generation and verification extension
-- Error handling and transaction feedback
-- End-to-end integration testing
+The frontend was tested end to end against the same contract
+deployed on a local test chain, driving the page in Chrome
+with a test wallet. All of the following passed:
 
-The existing smart contract and cryptographic modules
-should be reused without unnecessary modification.
+- Read institution parameters from the contract
+- Issue, duplicate rejection, unauthorized issue rejection
+- Valid, tampered, unknown, bad-signature and revoked results
+- Paid receipt, and MetaMask rejection handling
+- Unauthorized and double revocation rejection
+- QR code generation and verification from a QR image
+- Credential file download and upload
+- Credential history and all-records listing from events
+- Verification without MetaMask (read-only)
+- Hashes computed in the browser match tests/sepoliaCredential.json

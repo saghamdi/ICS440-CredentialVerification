@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Academic Credential Verification · ICS 440 Group 05</title>
+    <link rel="stylesheet" href="/frontend/style.css">
+
+    <!-- Libraries are loaded from node_modules (run "npm ci" first) -->
+    <script type="importmap">
+        { "imports": { "ethers": "/node_modules/ethers/dist/ethers.min.js" } }
+    </script>
+    <script src="/node_modules/qrcode-generator/qrcode.js"></script>
+    <script src="/node_modules/qrcode-generator/qrcode_UTF8.js"></script>
+    <script src="/node_modules/html5-qrcode/html5-qrcode.min.js"></script>
+    <script type="module" src="/frontend/app.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="logo">✓</div>
+        <div>
+            <h1>Academic Credential Verification</h1>
+            <p>ICS 440 · Group 05 · Ethereum Sepolia</p>
+        </div>
+    </div>
+    <div class="wallet">
+        <span id="net-badge" class="badge muted">Not connected</span>
+        <span id="role-badge" class="badge muted hidden"></span>
+        <span id="account" class="mono small"></span>
+        <button id="btn-switch" class="btn small hidden">Switch to Sepolia</button>
+        <button id="btn-connect" class="btn primary">Connect MetaMask</button>
+    </div>
+</header>
+
+<section class="card info-strip" id="info-strip">
+    <div><label>Institution</label><b id="i-name">…</b></div>
+    <div><label>Institution code (instCode)</label><b id="i-code" class="mono">…</b></div>
+    <div><label>Assigned program</label><b id="i-program">…</b></div>
+    <div><label>Contract</label><a id="i-contract" class="mono" target="_blank" rel="noopener">…</a></div>
+    <div><label>Institution wallet</label><a id="i-inst" class="mono" target="_blank" rel="noopener">…</a></div>
+    <div><label>Receipt fee</label><b id="i-fee">…</b></div>
+    <div class="wide" id="i-check"></div>
+</section>
+
+<nav class="tabs">
+    <button class="tab active" data-tab="verify">1 · Verify a credential</button>
+    <button class="tab" data-tab="institution">2 · Institution (issue / revoke)</button>
+    <button class="tab" data-tab="records">3 · Records &amp; history</button>
+</nav>
+
+<main>
+
+<!-- ============================ VERIFY ============================ -->
+<section id="tab-verify" class="tab-panel">
+    <div class="card">
+        <h2>Load the credential you were given</h2>
+        <p class="hint">Anyone can verify, with or without a wallet. Load a credential file or scan its QR code, or type the data by hand.</p>
+        <div class="row wrap">
+            <button id="v-scan-cam" class="btn">📷 Scan QR with camera</button>
+            <label class="btn">🖼 Scan QR from image<input id="v-scan-file" type="file" accept="image/*" hidden></label>
+            <label class="btn">📄 Open credential file (.json)<input id="v-file" type="file" accept=".json,application/json" hidden></label>
+            <button id="v-sample" class="btn ghost">Load sample CRED-002</button>
+            <button id="v-sample-tampered" class="btn ghost">Load tampered sample (GPA 4.00)</button>
+            <select id="v-recent" class="hidden"><option value="">Recently issued in this browser…</option></select>
+        </div>
+        <div id="qr-modal" class="qr-modal hidden">
+            <div id="qr-reader"></div>
+            <button id="qr-stop" class="btn">Stop camera</button>
+        </div>
+        <div id="qr-file-reader" class="hidden"></div>
+    </div>
+
+    <div class="grid2">
+        <div class="card">
+            <h2>Credential data presented</h2>
+            <p class="hint">Edit any field to see how tampering is detected.</p>
+            <div class="form">
+                <label>Credential ID<input id="v-id" placeholder="CRED-002"></label>
+                <label>Student name<input id="v-name"></label>
+                <label>Degree program<input id="v-program"></label>
+                <label>Graduation date<input id="v-date" placeholder="YYYY-MM-DD"></label>
+                <label>GPA<input id="v-gpa" placeholder="3.85"></label>
+                <label>Holder wallet address<input id="v-holder" class="mono" placeholder="0x…"></label>
+                <label>Institution signature<textarea id="v-sig" class="mono" rows="3" placeholder="0x… (from the credential file)"></textarea></label>
+            </div>
+            <div class="hashbox">
+                <label>Fingerprint of this data: keccak256(instCode + data)</label>
+                <code id="v-hash">—</code>
+            </div>
+            <div class="row">
+                <button id="v-verify" class="btn primary big">Verify (free)</button>
+                <button id="v-show-qr" class="btn ghost">Show QR for this credential</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Result</h2>
+            <div id="v-result" class="result empty">Load a credential and press <b>Verify</b>.</div>
+            <div id="v-receipt-box" class="hidden">
+                <hr>
+                <h3>Optional: on-chain verification receipt</h3>
+                <p class="hint">Pays the verification fee to the institution and records a permanent receipt on the blockchain (requires MetaMask).</p>
+                <button id="v-receipt" class="btn primary">Pay fee and get receipt</button>
+                <div id="v-receipt-result"></div>
+            </div>
+            <div id="v-qr-box" class="qr-box hidden"></div>
+        </div>
+    </div>
+</section>
+
+<!-- ========================== INSTITUTION ========================== -->
+<section id="tab-institution" class="tab-panel hidden">
+    <div id="inst-warning" class="banner warn hidden"></div>
+
+    <div class="grid2">
+        <div class="card">
+            <h2>Issue a new credential</h2>
+            <p class="hint">Only the hash (fingerprint) goes on the blockchain. The student data stays off-chain in the credential file given to the graduate.</p>
+            <div class="form">
+                <label>Credential ID<input id="is-id" placeholder="CRED-003"></label>
+                <label>Student name<input id="is-name" placeholder="Fictional name only"></label>
+                <label>Degree program<select id="is-program"></select></label>
+                <label>Graduation date<input id="is-date" type="date"></label>
+                <label>GPA (exact text, e.g. 3.85)<input id="is-gpa" placeholder="3.85"></label>
+                <label>Holder wallet address<input id="is-holder" class="mono" placeholder="0x…"></label>
+            </div>
+            <details class="hashbox" open>
+                <summary>What gets hashed and stored</summary>
+                <label>Salted data (instCode + data)</label>
+                <code id="is-salted" class="wrap">—</code>
+                <label>Credential hash stored on-chain</label>
+                <code id="is-hash">—</code>
+            </details>
+            <button id="is-issue" class="btn primary big">Sign &amp; issue credential</button>
+            <p class="hint small">MetaMask will open twice: first to <b>sign</b> the hash (free), then to <b>send</b> the transaction (costs a little Sepolia ETH for gas).</p>
+            <div id="is-result"></div>
+        </div>
+
+        <div class="card">
+            <h2>Revoke a credential</h2>
+            <p class="hint">Revocation marks the credential as no longer valid. Its history stays on the blockchain.</p>
+            <div class="form">
+                <label>Credential ID<input id="rv-id" placeholder="CRED-002"></label>
+            </div>
+            <div class="row">
+                <button id="rv-check" class="btn">Check status</button>
+                <button id="rv-revoke" class="btn danger">Revoke credential</button>
+            </div>
+            <div id="rv-result"></div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ RECORDS ============================ -->
+<section id="tab-records" class="tab-panel hidden">
+    <div class="grid2">
+        <div class="card">
+            <h2>Look up a credential ID</h2>
+            <div class="row">
+                <input id="lk-id" placeholder="CRED-002">
+                <button id="lk-go" class="btn primary">Look up</button>
+            </div>
+            <div id="lk-result"></div>
+        </div>
+        <div class="card">
+            <h2>All credentials on this contract</h2>
+            <p class="hint">Read from the contract's blockchain events.</p>
+            <button id="all-go" class="btn">Load all records</button>
+            <div id="all-result"></div>
+        </div>
+    </div>
+</section>
+
+<!-- ========================== ACTIVITY LOG ========================== -->
+<section class="card">
+    <h2>Activity log (this session)</h2>
+    <ul id="log" class="log"><li class="muted">No actions yet.</li></ul>
+</section>
+
+</main>
+
+<footer>ICS 440 Cryptography and Blockchain Applications · Group 05 · Demo uses fictional data and Sepolia test ETH only.</footer>
+<div id="toast" class="toast hidden"></div>
+</body>
+</html>

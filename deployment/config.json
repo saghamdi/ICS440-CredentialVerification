@@ -1,4 +1,3 @@
-
 {
   "groupNumber": 5,
   "instCode": "2c663d48",
@@ -14,5 +13,8 @@
   "verificationFeeETH": "0.0001",
   "explorerURL": "https://sepolia.etherscan.io",
   "compilerVersion": "0.8.34",
-  "optimizationEnabled": false
+  "optimizationEnabled": false,
+  "deploymentBlock": 12288747,
+  "deploymentTx": "0x7cb6bb8003ef0ac173e0fea462e1dbd13a500a63fdb7396f5cd63117beab6c16",
+  "readOnlyRpcUrl": "https://ethereum-sepolia-rpc.publicnode.com"
 }
